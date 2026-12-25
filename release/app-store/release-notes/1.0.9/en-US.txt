@@ -1,0 +1,4 @@
+What's New in 1.0.9:
+• More Relaxing Pace: Generous level timers across all 100 levels with clearer mm:ss countdown and +60s continue bonus.
+• Larger Packing Board: Enlarged container and grid slots (+22%) for easier viewing and smoother dragging.
+• Refined UI & Controls: Larger dialogs and touch-friendly buttons, seamless app launch transition, and flicker-free level page switching.

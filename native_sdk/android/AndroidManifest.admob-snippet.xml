@@ -1,0 +1,7 @@
+<!-- 1. Add inside <manifest> of AndroidManifest.xml -->
+<uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
+<!-- 2. Add inside <application> of AndroidManifest.xml -->
+<meta-data
+    android:name="com.google.android.gms.ads.APPLICATION_ID"
+    android:value="__NE_ANDROID_APP__" />

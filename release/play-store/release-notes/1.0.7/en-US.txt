@@ -1,0 +1,4 @@
+What's New in 1.0.7:
+- Brand-new 3D sculpted polymer clay suitcase app icon (with seamless Adaptive Icon background) and matching Home screen hero artwork.
+- Crisp tactile clay sound effects bundled natively for Android.
+- Smoother rewarded hint flow and visual polish across all 100 cozy packing levels.

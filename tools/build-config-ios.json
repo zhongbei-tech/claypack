@@ -1,0 +1,38 @@
+{
+  "name": "claypack",
+  "platform": "ios",
+  "buildPath": "project://build-ios-native",
+  "debug": false,
+  "md5Cache": true,
+  "sourceMaps": false,
+  "splashScreen": {
+    "displayRatio": 0.55,
+    "totalTime": 0,
+    "watermarkLocation": "default",
+    "autoFit": true,
+    "logo": {
+      "type": "custom",
+      "image": "settings/splash_logo.png"
+    },
+    "background": {
+      "type": "color",
+      "color": {
+        "x": 0.9804,
+        "y": 0.9608,
+        "z": 0.9176,
+        "w": 1
+      }
+    }
+  },
+  "packages": {
+    "ios": {
+      "packageName": "tech.zhongbei.claypack",
+      "orientation": {
+        "portrait": true,
+        "upsideDown": false,
+        "landscapeRight": false,
+        "landscapeLeft": false
+      }
+    }
+  }
+}

@@ -1,0 +1,244 @@
+name: Mobile release
+'on':
+  push:
+    tags:
+    - v*
+permissions:
+  contents: read
+concurrency:
+  group: native-release
+  cancel-in-progress: false
+env:
+  COCOS_VERSION: 3.8.6
+  COCOS_ZIP: CocosCreator-v3.8.6-mac-032501.zip
+  ANDROID_NDK_VERSION: 27.2.12479018
+  ANDROID_COMPILE_SDK_VERSION: 36
+  ANDROID_TARGET_SDK_VERSION: 36
+  VERSION: 1.0.10
+  BUILD: '11'
+jobs:
+  build:
+    runs-on: self-hosted
+    timeout-minutes: 150
+    steps:
+    - name: Check macOS build host
+      run: |
+        test "$RUNNER_OS" = macOS
+        for bin in /usr/local/bin /opt/homebrew/bin /opt/homebrew/opt/ruby/bin; do
+          if [[ -d "$bin" ]]; then echo "$bin" >> "$GITHUB_PATH"; fi
+        done
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+    - name: Verify tag and release notes
+      run: |-
+        set -eu
+        test "${GITHUB_REF_NAME%-ci.1}" = "v$VERSION"
+        eval "$(python3 tools/set_versions.py get)"
+        test "$VERSION" = "$version" && test "$BUILD" = "$build" || exit 1
+        for dir in app-store play-store; do
+          test "$(find "release/$dir/release-notes/$VERSION" -name '*.txt' -size +0c | wc -l)" -eq 4
+        done
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - name: Set up Android SDK tools
+      uses: android-actions/setup-android@v4
+    - name: Install Android SDK components
+      run: |
+        set -euo pipefail
+        SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+        echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+        echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+        if [[ ! -d "$SDK_ROOT/ndk/${ANDROID_NDK_VERSION}" || ! -d "$SDK_ROOT/platforms/android-${ANDROID_COMPILE_SDK_VERSION}" ]]; then
+          sdkmanager "platforms;android-${ANDROID_COMPILE_SDK_VERSION}" "build-tools;36.0.0" "ndk;${ANDROID_NDK_VERSION}"
+        else
+          echo "Android SDK/NDK restored from cache"
+        fi
+    - name: Restore Cocos Creator
+      id: cocos-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/cocos-creator
+        key: cocos-creator-${{ env.COCOS_VERSION }}-mac
+    - name: Download Cocos Creator
+      if: steps.cocos-cache.outputs.cache-hit != 'true'
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/cocos-creator"
+        editor="/Applications/Cocos/Creator/$COCOS_VERSION/CocosCreator.app"
+        if [[ -x "$editor/Contents/MacOS/CocosCreator" ]]; then
+          echo "LOCAL_EDITOR=true" >> "$GITHUB_ENV"
+          ditto "$editor" "$RUNNER_TEMP/cocos-creator/CocosCreator.app"
+          exit 0
+        fi
+        URL="https://download.cocos.com/CocosCreator/v${COCOS_VERSION}/${COCOS_ZIP}"
+        for attempt in 1 2 3 4 5; do
+          curl -L --fail -C - -o "$RUNNER_TEMP/cocos.zip" "$URL" || true
+          if unzip -tq "$RUNNER_TEMP/cocos.zip" >/dev/null 2>&1; then
+            echo "Cocos Creator archive verified"
+            break
+          fi
+          echo "::warning::Cocos Creator download attempt $attempt was incomplete"
+          sleep 15
+        done
+        unzip -tq "$RUNNER_TEMP/cocos.zip"
+        unzip -q "$RUNNER_TEMP/cocos.zip" -d "$RUNNER_TEMP/cocos-creator"
+    - name: Register Cocos Creator
+      run: |
+        set -euo pipefail
+        COCOS="$RUNNER_TEMP/cocos-creator/CocosCreator.app/Contents/MacOS/CocosCreator"
+        test -x "$COCOS"
+        echo "COCOS=$COCOS" >> "$GITHUB_ENV"
+    - name: Cache verified Cocos Creator
+      if: steps.cocos-cache.outputs.cache-hit != 'true' && env.LOCAL_EDITOR != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/cocos-creator
+        key: cocos-creator-${{ env.COCOS_VERSION }}-mac
+    - name: Prepare native tools
+      run: |
+        set -eu
+        echo "WOOL_JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+        echo "COCOS_CREATOR_PATH=$COCOS" >> "$GITHUB_ENV"
+        command -v pod
+        if ! ruby -rxcodeproj -e '' 2>/dev/null; then
+          echo "GEM_PATH=$(brew --prefix cocoapods)/libexec:$(gem env gempath)" >> "$GITHUB_ENV"
+        fi
+        python3 -m venv "$RUNNER_TEMP/py"
+        "$RUNNER_TEMP/py/bin/pip" install -q "PyJWT[crypto]" pillow
+        echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
+    - name: Load the matching game configuration
+      run: python3 tools/restore_services.py
+      env:
+        GAME_ADMOB_B64: ${{ secrets.GAME_ADMOB_B64 }}
+        GAME_FIREBASE_ANDROID_B64: ${{ secrets.GAME_FIREBASE_ANDROID_B64 }}
+        GAME_FIREBASE_IOS_B64: ${{ secrets.GAME_FIREBASE_IOS_B64 }}
+        GAME_FIREBASE_PROJECT_B64: ${{ secrets.GAME_FIREBASE_PROJECT_B64 }}
+    - name: Set up Android signing
+      env:
+        KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      run: |
+        set -euo pipefail
+        umask 077
+        if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" ]]; then
+          echo "::error::Configure ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, and ANDROID_KEY_ALIAS secrets"
+          exit 1
+        fi
+        printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/claypack-upload.jks"
+        {
+          echo "KEYSTORE=$RUNNER_TEMP/claypack-upload.jks"
+          echo "KEYSTORE_PASS=$KEYSTORE_PASSWORD"
+          echo "KEYSTORE_USER=$KEY_ALIAS"
+          echo "KEY_PASS=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+        } >> "$GITHUB_ENV"
+    - name: Build Android
+      run: bash tools/build_android.sh
+      env:
+        STAGE: release
+        GRADLE_OPTS: -Dorg.gradle.daemon=false
+        TARGET_SDK: '36'
+        COMPILE_SDK: '36'
+    - name: Import Apple distribution signing
+      env:
+        CERT_P12: ${{ secrets.APPLE_DISTRIBUTION_CERT_P12 }}
+        CERT_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_CERT_PASSWORD }}
+        SIGNING_IDENTITY_SECRET: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+      run: |
+        set -euo pipefail
+        umask 077
+        if [[ -z "$CERT_P12" || -z "$CERT_PASSWORD" ]]; then
+          echo "::error::APPLE_DISTRIBUTION_CERT_* secrets are not configured"
+          exit 1
+        fi
+        KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+        export KEYCHAIN_PASSWORD
+        echo "::add-mask::$KEYCHAIN_PASSWORD"
+        echo "KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD" >> "$GITHUB_ENV"
+        KEYCHAIN="$RUNNER_TEMP/mobile-signing.keychain-db"
+        security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        security set-keychain-settings -lut 21600 "$KEYCHAIN"
+        python3 - "$KEYCHAIN" <<'PYTHON'
+        import subprocess as sp, sys, shlex
+        existing = shlex.split(sp.check_output(['security','list-keychains','-d','user'], text=True))
+        sp.run(['security','list-keychains','-d','user','-s',sys.argv[1],*existing], check=True)
+        PYTHON
+        printf '%s' "$CERT_P12" | base64 -d > "$RUNNER_TEMP/distribution.p12"
+        security import "$RUNNER_TEMP/distribution.p12" -P "$CERT_PASSWORD" \
+          -k "$KEYCHAIN" -T /usr/bin/codesign
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
+          -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+        security find-identity -v -p codesigning "$KEYCHAIN"
+        if [[ -n "$SIGNING_IDENTITY_SECRET" ]]; then
+          echo "SIGNING_IDENTITY=$SIGNING_IDENTITY_SECRET" >> "$GITHUB_ENV"
+        fi
+    - name: Write the ASC API key (provisioning + altool)
+      run: |
+        set -euo pipefail
+        if [[ -z "$APPSTORE_KEY_ID" || -z "$APPSTORE_ISSUER" || -z "$APPSTORE_PRIVATE_KEY" ]]; then
+          echo "::error::APPLE_API_* secrets are not configured"
+          exit 1
+        fi
+        umask 077
+        mkdir -p "$RUNNER_TEMP/asc"
+        printf '%s\n' "$APPSTORE_PRIVATE_KEY" > "$RUNNER_TEMP/asc/AuthKey_$APPSTORE_KEY_ID.p8"
+        echo "API_PRIVATE_KEYS_DIR=$RUNNER_TEMP/asc" >> "$GITHUB_ENV"
+        {
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey_$APPSTORE_KEY_ID.p8"
+          echo "ASC_KEY_ID=$APPSTORE_KEY_ID"
+          echo "ASC_ISSUER=$APPSTORE_ISSUER"
+        } >> "$GITHUB_ENV"
+      env: &id001
+        APPSTORE_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        APPSTORE_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPSTORE_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+    - name: Build iOS
+      run: bash tools/build_ios.sh
+      env:
+        STAGE: ipa
+    - name: Check both signed builds before distribution
+      run: |
+        set -eu
+        mkdir -p dist
+        cp export/ios/claypack-$VERSION.ipa "dist/claypack-$VERSION+$BUILD.ipa"
+        cp export/android/claypack-release.aab "dist/claypack-$VERSION+$BUILD.aab"
+        python3 tools/verify_packages.py dist/*.ipa dist/*.aab
+        shasum -a 256 dist/*.ipa dist/*.aab >>"$GITHUB_STEP_SUMMARY"
+    - name: Upload to TestFlight
+      run: |
+        set -euo pipefail
+        test -s "$ASC_KEY_PATH"
+        xcrun altool --upload-app --type ios \
+          --file "dist/claypack-$VERSION+$BUILD.ipa" \
+          --apiKey "$APPSTORE_KEY_ID" --apiIssuer "$APPSTORE_ISSUER" --output-format json
+      env:
+        APPSTORE_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+        APPSTORE_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+      id: apple
+    - name: Upload to Google Play (internal track)
+      env:
+        GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+      run: |
+        python3 tools/play_upload_release.py \
+          --package tech.zhongbei.claypack \
+          --aab "dist/claypack-$VERSION+$BUILD.aab" \
+          --version "$VERSION"
+      if: ${{ !cancelled() && (steps.apple.outcome == 'success' || steps.apple.outcome == 'failure') }}
+    - name: Verify Apple processing
+      run: |
+        python3 tools/asc_verify_build.py --bundle tech.zhongbei.claypack --build "$BUILD"
+      env: *id001
+      if: ${{ !cancelled() && steps.apple.outcome == 'success' }}
+    - name: Remove temporary configuration and signed packages
+      run: |-
+        rm -f "$RUNNER_TEMP/"*-upload.jks "$RUNNER_TEMP/distribution.p12"
+        security delete-keychain "$RUNNER_TEMP/mobile-signing.keychain-db" 2>/dev/null || true
+        rm -rf "$RUNNER_TEMP/asc" "$GITHUB_WORKSPACE/firebase" "$GITHUB_WORKSPACE/dist" "$GITHUB_WORKSPACE/export"
+        git restore --worktree -- .
+        git clean -ffdx -q
+      if: always()

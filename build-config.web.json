@@ -1,0 +1,21 @@
+{
+  "name": "claypack",
+  "platform": "web-mobile",
+  "buildPath": "project://build",
+  "debug": true,
+  "md5Cache": true,
+  "sourceMaps": false,
+  "scenes": [
+    {
+      "url": "db://assets/scenes/Main.scene",
+      "uuid": "b7d21f40-6c18-4a53-8e21-20c9a8d5e302"
+    }
+  ],
+  "startScene": "b7d21f40-6c18-4a53-8e21-20c9a8d5e302",
+  "packages": {
+    "web-mobile": {
+      "orientation": "portrait",
+      "useWebGPU": false
+    }
+  }
+}

@@ -1,0 +1,4 @@
+What's New in 1.0.8:
+- Upgraded all polymer clay textures to crisp 32-bit full-color artwork, eliminating color banding for smoother gradients.
+- Added level unlock progression locks in the Level Select screen for a clearer journey through all 100 levels.
+- Enhanced drag-grab tolerance for small items, stronger multi-cell magnetic snapping, plus new hover-snap SFX, combo chimes, and haptics.

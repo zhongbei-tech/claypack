@@ -1,0 +1,12 @@
+{
+  "title": "ClayPack",
+  "region": "global",
+  "theme": "light",
+  "bgColor": "#FAF8F5",
+  "displayRatio": 0.68,
+  "totalTime": {
+    "ios": 0,
+    "android": 0,
+    "web-mobile": 0
+  }
+}
