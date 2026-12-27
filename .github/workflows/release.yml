@@ -14,8 +14,8 @@ env:
   ANDROID_NDK_VERSION: 27.2.12479018
   ANDROID_COMPILE_SDK_VERSION: 36
   ANDROID_TARGET_SDK_VERSION: 36
-  VERSION: 1.0.11
-  BUILD: '12'
+  VERSION: 1.1.0
+  BUILD: '13'
 jobs:
   build:
     # Hosted fallback only for the 1.0.11 retry when no self-hosted runner was assigned.
