@@ -18,12 +18,14 @@ env:
   BUILD: '12'
 jobs:
   build:
-    runs-on: self-hosted
+    # Hosted fallback only for the 1.0.11 retry when no self-hosted runner was assigned.
+    runs-on: ${{ github.ref_name == 'v1.0.11-ci.1' && 'macos-latest' || 'self-hosted' }}
     timeout-minutes: 150
     steps:
     - name: Check macOS build host
       run: |
         test "$RUNNER_OS" = macOS
+        if [[ "$RUNNER_ENVIRONMENT" != self-hosted ]]; then exit 0; fi
         for bin in /usr/local/bin /opt/homebrew/bin /opt/homebrew/opt/ruby/bin; do
           if [[ -d "$bin" ]]; then echo "$bin" >> "$GITHUB_PATH"; fi
         done
