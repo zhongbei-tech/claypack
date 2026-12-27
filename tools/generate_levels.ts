@@ -303,7 +303,9 @@ for (let id = 1; id <= 100; id++) {
 
     const pieces = sol.map((p, i) => {
         const locked = lockedSet.has(i);
-        const initRot = locked ? p.rot : (p.rot + ((i % 3) + 1)) % 4;
+        // The first suitcase teaches rotation with a single quarter-turn of the glasses.
+        const turns = id === 1 ? (p.key === 'sunglasses' ? 3 : 0) : (i % 3) + 1;
+        const initRot = locked ? p.rot : (p.rot + turns) % 4;
         return {
             id: `l${id}_${i + 1}`,
             itemKey: p.key,

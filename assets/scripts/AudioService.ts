@@ -5,7 +5,8 @@ const SFX_KEYS = [
     'sfx_pickup',
     'sfx_rotate',
     'sfx_hover',
-    'sfx_snap_clay',
+    'press_clay',
+    'press_fabric',
     'sfx_snap_glass',
     'sfx_snap_wood',
     'sfx_combo',
@@ -17,7 +18,7 @@ type SfxKey = (typeof SFX_KEYS)[number];
 
 /**
  * Cross-platform tactile SFX service.
- * Uses native Cocos AudioSource + preloaded AudioClip MP3s (works on Android, iOS, WeChat, Web)
+ * Uses native Cocos AudioSource + preloaded MP3 and WAV clips (works on Android, iOS, WeChat, Web)
  * with WebAudio oscillator fallback on browsers before clips finish loading.
  */
 export class AudioService {
@@ -68,31 +69,31 @@ export class AudioService {
     }
 
     public static playPickup(): void {
-        if (this.playClip('sfx_pickup', 0.72)) return;
+        if (this.playClip('sfx_pickup', 0.36)) return;
         this.tone(360, 520, 0.06, 'sine', 0.14);
     }
 
     public static playRotate(): void {
-        if (this.playClip('sfx_rotate', 0.68)) return;
+        if (this.playClip('sfx_rotate', 0.43)) return;
         this.tone(540, 680, 0.05, 'triangle', 0.12);
     }
 
-    public static playHoverSnap(): void {
+    public static playHoverSnap(): boolean {
         const now = Date.now();
-        if (now - this.lastHoverTime < 65) return;
+        if (now - this.lastHoverTime < 245) return false;
         this.lastHoverTime = now;
-        if (this.playClip('sfx_hover', 0.45)) return;
-        this.tone(680, 860, 0.04, 'sine', 0.07);
+        if (!this.playClip('sfx_hover', 0.12)) this.tone(620, 740, 0.04, 'sine', 0.04);
+        return true;
     }
 
     public static playSnap(material: MaterialSfx, combo = 0): void {
         const key: SfxKey =
             material === 'glass' ? 'sfx_snap_glass' :
             material === 'wood' ? 'sfx_snap_wood' :
-            'sfx_snap_clay';
-        if (this.playClip(key, Math.min(1.0, 0.82 + combo * 0.04))) {
-            if (combo > 0) {
-                this.playClip('sfx_combo', Math.min(0.65, 0.35 + combo * 0.06));
+            material === 'fabric' ? 'press_fabric' : 'press_clay';
+        if (this.playClip(key, material === 'glass' ? 0.42 : material === 'wood' ? 0.52 : 0.89)) {
+            if (combo > 0 && combo % 3 === 0) {
+                this.playClip('sfx_combo', 0.21);
             }
             return;
         }
@@ -108,7 +109,7 @@ export class AudioService {
         } else {
             this.tone(380, 560, 0.06, 'sine', 0.13);
         }
-        if (combo > 0) {
+        if (combo > 0 && combo % 3 === 0) {
             this.tone(chimeFreq, chimeFreq * 1.015, 0.14, 'triangle', 0.13);
         }
     }
@@ -119,7 +120,7 @@ export class AudioService {
     }
 
     public static playWin(): void {
-        if (this.playClip('sfx_win', 0.92)) return;
+        if (this.playClip('sfx_win', 0.7)) return;
         const notes = [523.25, 659.25, 783.99, 1046.5];
         notes.forEach((freq, i) => {
             setTimeout(() => this.tone(freq, freq * 1.02, 0.18, 'triangle', 0.14), i * 85);

@@ -26,9 +26,9 @@ export const LEVELS: LevelConfig[] = [
             { id: 'l1_2', itemKey: 'big_l_boot', initialRot: 1, solution: { x: 1, y: 0, rot: 1 } },
             { id: 'l1_3', itemKey: 'sunglasses', initialRot: 0, solution: { x: 3, y: 0, rot: 1 } },
             { id: 'l1_4', itemKey: 'perfume', initialRot: 0, solution: { x: 4, y: 0, rot: 0 } },
-            { id: 'l1_5', itemKey: 'umbrella', initialRot: 2, solution: { x: 2, y: 1, rot: 0 } },
+            { id: 'l1_5', itemKey: 'umbrella', initialRot: 0, solution: { x: 2, y: 1, rot: 0 } },
             { id: 'l1_6', itemKey: 'hairdryer', initialRot: 2, solution: { x: 0, y: 2, rot: 2 } },
-            { id: 'l1_7', itemKey: 'camera', initialRot: 1, solution: { x: 3, y: 2, rot: 0 } },
+            { id: 'l1_7', itemKey: 'camera', initialRot: 0, solution: { x: 3, y: 2, rot: 0 } },
         ],
     },
     {
