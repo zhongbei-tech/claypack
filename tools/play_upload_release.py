@@ -83,15 +83,17 @@ def main() -> int:
                 'versionCodes': [code], 'status': 'completed', 'releaseNotes': notes}
     call('PUT', f'/edits/{edit}/tracks/internal',
          {'track': 'internal', 'releases': [internal]})
-    # Only this internal track was edited. Some Play accounts disallow this flag.
+    # A default edit commit can cancel an unrelated production review.
+    # Keep the review guard even when the optional flag is unsupported.
+    commit = f'/edits/{edit}:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW'
     try:
-        call('POST', f'/edits/{edit}:commit?changesNotSentForReview=true')
+        call('POST', commit + '&changesNotSentForReview=true')
     except urllib.error.HTTPError as exc:
         message = exc.read().decode('utf-8', errors='replace').lower()
         if (exc.code != 400 or 'changesnotsentforreview' not in message or
                 not any(term in message for term in ('must not be set', 'cannot be set', 'not allowed'))):
             raise
-        call('POST', f'/edits/{edit}:commit')
+        call('POST', commit)
 
     # Read back on a fresh edit: commit failures discard the whole edit, so a
     # successful read is the real confirmation.

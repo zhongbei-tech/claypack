@@ -207,7 +207,7 @@ jobs:
       run: |
         set -eu
         mkdir -p dist
-        cp export/ios/claypack-$VERSION.ipa "dist/claypack-$VERSION+$BUILD.ipa"
+        cp "export/ios/claypack-$VERSION.ipa" "dist/claypack-$VERSION+$BUILD.ipa"
         cp export/android/claypack-release.aab "dist/claypack-$VERSION+$BUILD.aab"
         python3 tools/verify_packages.py dist/*.ipa dist/*.aab
         shasum -a 256 dist/*.ipa dist/*.aab >>"$GITHUB_STEP_SUMMARY"
